@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autorent - Fleet Management</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 20px; background-color: #f4f7f6; }
+        h1 { color: #2c3e50; text-align: center; }
+        form { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .form-group { margin-bottom: 15px; display: flex; flex-direction: column; }
+        label { margin-bottom: 5px; font-weight: bold; color: #34495e; }
+        input, textarea { padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; }
+        button { background-color: #27ae60; color: white; padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; transition: background 0.3s; }
+        button:hover { background-color: #219150; }
+        #carList { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; padding: 0; }
+        .car-card { background: white; list-style: none; padding: 20px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border-top: 5px solid #3498db; }
+        .car-title { font-size: 1.2em; font-weight: bold; margin-bottom: 10px; color: #2c3e50; }
+        .car-price { color: #e67e22; font-size: 1.1em; font-weight: bold; }
+        .car-meta { font-size: 0.9em; color: #7f8c8d; margin: 5px 0; }
+        .status-badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 0.8em; margin-top: 10px; }
+        .status-available { background: #eafaf1; color: #27ae60; }
+    </style>
+</head>
+<body>
+
+<h1>🚗 Autorent Management</h1>
+
+<form id="carForm">
+    <h3>Add New Vehicle</h3>
+    <div class="form-group">
+        <label for="brand">Brand</label>
+        <input type="text" id="brand" placeholder="e.g., BMW" required>
+    </div>
+    <div class="form-group">
+        <label for="model">Model</label>
+        <input type="text" id="model" placeholder="e.g., X5" required>
+    </div>
+    <div class="form-group">
+        <label for="year">Year</label>
+        <input type="number" id="year" placeholder="2023" required>
+    </div>
+    <div class="form-group">
+        <label for="pricePerDay">Price Per Day ($)</label>
+        <input type="number" id="pricePerDay" placeholder="100" required>
+    </div>
+    <div class="form-group">
+        <label for="description">Description</label>
+        <textarea id="description" placeholder="Brief description of the vehicle"></textarea>
+    </div>
+    <button type="submit" id="submitBtn">Add to Database</button>
+</form>
+
+<h2>Fleet Inventory</h2>
+<div id="loading" style="display:none;">Loading data...</div>
+<ul id="carList"></ul>
+
+<script>
+    const carForm = document.getElementById('carForm');
+    const carList = document.getElementById('carList');
+    const loading = document.getElementById('loading');
+
+    async function loadCars() {
+        loading.style.display = 'block';
+        try {
+            const response = await fetch('/cars');
+            if (!response.ok) throw new Error('Error fetching data');
+
+            const cars = await response.json();
+            carList.innerHTML = '';
+
+            if (cars.length === 0) {
+                carList.innerHTML = '<p>No vehicles found in the database.</p>';
+            }
+
+            cars.forEach(car => {
+                const li = document.createElement('li');
+                li.className = 'car-card';
+                li.innerHTML = `
+                        <div class="car-title">${car.brand} ${car.model}</div>
+                        <div class="car-meta">Year: ${car.year}</div>
+                        <div class="car-price">$${car.pricePerDay} / day</div>
+                        <div class="car-meta">${car.description || 'No description provided'}</div>
+                        <span class="status-badge status-available">Available</span>
+                    `;
+                carList.appendChild(li);
+            });
+        } catch (error) {
+            console.error('Error:', error);
+            carList.innerHTML = `<p style="color:red">Failed to load data: ${error.message}</p>`;
+        } finally {
+            loading.style.display = 'none';
+        }
+    }
+
+    carForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const carData = {
+            brand: document.getElementById('brand').value,
+            model: document.getElementById('model').value,
+            year: Number(document.getElementById('year').value),
+            pricePerDay: Number(document.getElementById('pricePerDay').value),
+            description: document.getElementById('description').value
+        };
+
+        try {
+            const response = await fetch('/cars', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(carData)
+            });
+
+            if (response.ok) {
+                carForm.reset();
+                loadCars();
+            } else {
+                const errData = await response.json();
+                alert('Validation Error: ' + (errData.details || errData.message));
+            }
+        } catch (error) {
+            console.error('Error sending data:', error);
+            alert('Network error while sending data');
+        }
+    });
+
+    loadCars();
+</script>
+</body>
+</html>
